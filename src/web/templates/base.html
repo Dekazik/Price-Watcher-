@@ -1,0 +1,92 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}PriceWatcher{% endblock %}</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', path='css/globals.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+</head>
+
+<body>
+
+    <div class="desktop">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+
+            
+
+            <a href="/" class="logo">
+                <img src="/static/images/logo.svg" alt="Logo" class="image-1">
+                <span>PriceWatcher</span>
+            </a>
+
+            <a href="/add-product" class="add-product {% if request.url.path == '/add-product' %}active{% endif %}">
+                <img src="/static/images/add.svg" alt="add-product" class="image-2">
+                <span>Add Product</span>
+            </a>
+
+            <nav class="nav-sections">
+            
+                <a href="/" class="nav-link {% if request.url.path == '/' %}active{% endif %}">
+                    <img src="/static/images/dashboard.svg" alt="dashboard" class="image-">
+                    <snap>Dashboard</snap>
+                </a>
+
+                <a href="/products" class="nav-link {% if request.url.path == '/products' or request.url.path.startswith('/product') %}active{% endif %}">
+                    <img src="/static/images/products.svg" alt="products" class="image-">
+                    <span>Products</span>
+                    <span class="nav-badge">{{ products_count() }}</span>
+                </a>
+
+                <a href="/settings" class="nav-link {% if request.url.path == '/settings' %}active{% endif %}">
+                    <img src="/static/images/settings.svg" alt="settings" class="image-">
+                    <snap>Settings</snap>
+                </a>
+
+            </nav>
+
+        </aside>
+        
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+            </div>
+
+            <div class="header-right">
+                {% block header_content %}
+                {% endblock %}
+            </div>
+        </header>
+
+        <!-- Main content -->
+        <main class="main-content">
+            {% block content %}
+            {% endblock %}
+        </main>
+
+    </div>
+
+    <script>
+    document.querySelectorAll(".check-now-form").forEach((form) => {
+        form.addEventListener("submit", () => {
+            const btn = form.querySelector(".btn-check-now");
+            const label = btn ? btn.querySelector("span") : null;
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add("is-checking");
+            }
+            if (label) {
+                label.textContent = "Checking...";
+            }
+        });
+    });
+    </script>
+
+</body>
+</html>

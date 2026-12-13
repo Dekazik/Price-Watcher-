@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} | PriceWatcher{% endblock %}
+
+{% block page_title %}
+<a href="/products" class="back-link">‹ Products</a>
+<span class="product-header-title">
+    <span class="product-icon">
+        <img src="/static/images/product.svg" alt="Product">
+    </span>
+    <div class="product-title-text">
+        <span class="product-name">{{ product.name }}</span>
+    </div>
+    <span class="status-pill {{ status_key }}">
+        <img src="/static/images/dot.svg" alt="dot" class="status-dot-img">
+        <span>{{ status_label }}</span>
+    </span>
+</span>
+{% endblock %}
+
+{% block header_content %}
+<div class="header-actions">
+    <form method="post" action="/product/{{ product.id }}/check-now" class="check-now-form">
+        <button class="btn-check-now" type="submit">
+            <img src="/static/images/repeat.svg" alt="Check now">
+            <span>Check now</span>
+        </button>
+    </form>
+    <a href="{{ product.url }}" target="_blank" rel="noopener noreferrer" class="btn-header-action">
+        <img src="/static/images/open.svg" alt="Open in store">
+        <span>Open in store</span>
+    </a>
+    <form method="post" action="/product/{{ product.id }}/delete" class="delete-product-form">
+        <button class="btn-header-action btn-delete-product" type="submit">Delete</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="product-detail-container">
+
+    <div class="stats">
+        <div class="stat-card">
+            <span class="stat-title">Current price</span>
+            <div class="stat-value">
+                {% if current_price is not none %}
+                    {{ currency_symbol }}{{ "%.2f"|format(current_price) }}
+                {% else %}
+                    —
+                {% endif %}
+            </div>
+            {% if current_price is none %}
+                <span class="stat-subtext">No price data yet</span>
+            {% elif trend_direction == "down" %}
+                <span class="stat-subtext price-drop-text">
+                    <img src="/static/images/arrow_down.svg" alt="down" class="inline-trend-icon">
+                    <span>{{ "%.1f"|format(trend_pct) }}% in 30 days</span>
+                </span>
+            {% elif trend_direction == "up" %}
+                <span class="stat-subtext price-rise-text">
+                    <img src="/static/images/arrow_top.svg" alt="up" class="inline-trend-icon">
+                    <span>{{ "%.1f"|format(trend_pct) }}% in 30 days</span>
+                </span>
+            {% elif trend_pct is not none %}
+                <span class="stat-subtext">No change in 30 days</span>
+            {% else %}
+                <span class="stat-subtext">Waiting for next check</span>
+            {% endif %}
+        </div>
+
+        <div class="stat-card">
+            <span class="stat-title">Target price</span>
+            <div class="stat-value">{{ currency_symbol }}{{ "%.2f"|format(product.target_price) }}</div>
+            <div class="detail-progress-block">
+                <div class="detail-progress-track">
+                    <div class="progress-fill" style="width: {{ progress|round(0) }}%;"></div>
+                </div>
+                <span class="stat-subtext">
+                    {% if current_price is none %}
+                        No price data yet
+                    {% elif amount_to_go == 0 %}
+                        Target reached!
+                    {% else %}
+                        {{ currency_symbol }}{{ "%.2f"|format(amount_to_go) }} to go
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <span class="stat-title">Next check</span>
+            <div class="stat-value">{{ next_check_time }}</div>
+            <span class="stat-subtext">
+                {% if last_check_time %}
+                    {{ next_check_in }} · {{ interval_label }}, last check at {{ last_check_time }}
+                {% else %}
+                    {{ interval_label }}, no checks yet
+                {% endif %}
+            </span>
+        </div>
+    </div>
+
+    <div class="price-changes-card">
+        <div class="price-changes-header">
+            <h2>Price changes</h2>
+            <p class="price-changes-subtitle">
+                {% if price_changes %}
+                    {{ changes_count }} {{ "change" if changes_count == 1 else "changes" }} since {{ first_date_label }}
+                {% else %}
+                    No price history yet
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="table-responsive">
+            <table class="price-changes-table">
+                <thead>
+                    <tr>
+                        <th class="col-date">Date</th>
+                        <th class="col-num">Previous price</th>
+                        <th class="col-num">New price</th>
+                        <th class="col-change">Change</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if price_changes %}
+                        {% for item in price_changes %}
+                        <tr>
+                            <td class="td-date">{{ item.date }}</td>
+                            <td class="td-prev">
+                                {% if item.is_first %}
+                                    First check
+                                {% else %}
+                                    {{ currency_symbol }}{{ "%.2f"|format(item.prev_price) }}
+                                {% endif %}
+                            </td>
+                            <td class="td-new">{{ currency_symbol }}{{ "%.2f"|format(item.new_price) }}</td>
+                            <td class="td-change">
+                                {% if item.is_first %}
+                                    <span class="change-neutral">Start of tracking</span>
+                                {% elif item.diff < 0 %}
+                                    <span class="change-down">
+                                        <img src="/static/images/arrow_down.svg" alt="down" class="change-arrow-icon">
+                                        <span>{{ currency_symbol }}{{ "%.2f"|format(item.diff|abs) }} ({{ "%.1f"|format(item.pct) }}%)</span>
+                                    </span>
+                                {% else %}
+                                    <span class="change-up">
+                                        <img src="/static/images/arrow_top.svg" alt="up" class="change-arrow-icon">
+                                        <span>{{ currency_symbol }}{{ "%.2f"|format(item.diff|abs) }} ({{ "%.1f"|format(item.pct) }}%)</span>
+                                    </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td class="td-date" colspan="4">No checks recorded for this product yet.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

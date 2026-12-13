@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block title %}Add product | PriceWatcher{% endblock %}
+
+{% block page_title %}
+Add product
+<span class="header-date">Paste a link and set the price you want to pay.</span>
+{% endblock %}
+
+{% block header_content %}
+{% endblock %}
+
+{% block content %}
+<div class="add-product-container">
+    <div class="add-product-layout">
+
+        <!-- Left Card: Form -->
+        <div class="add-product-card">
+            <form class="add-product-form" method="post" action="/add-product">
+                {% if error %}
+                <div class="form-error">{{ error }}</div>
+                {% endif %}
+
+                <div class="add-field">
+                    <label class="setting-label" for="product-link">Product link</label>
+                    <div class="input-with-icon">
+                        <img src="/static/images/url.svg" alt="Link" class="input-left-icon">
+                        <input
+                            type="url"
+                            id="product-link"
+                            name="url"
+                            class="settings-input with-left-icon"
+                            placeholder="https://northpeak.shop/p/sony-wh-1000xm5"
+                            value="{{ form.url or '' }}"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div class="add-field">
+                    <label class="setting-label" for="product-name">Name</label>
+                    <input
+                        type="text"
+                        id="product-name"
+                        name="name"
+                        class="settings-input"
+                        placeholder="Sony WH-1000XM5"
+                        value="{{ form.name or '' }}"
+                        required
+                    >
+                </div>
+
+                <div class="add-field-row">
+                    <div class="add-field">
+                        <label class="setting-label" for="css-selector">CSS Selector</label>
+                        <input
+                            type="text"
+                            id="css-selector"
+                            name="selector"
+                            class="settings-input"
+                            placeholder=".price"
+                            value="{{ form.selector or '' }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="add-field">
+                        <label class="setting-label" for="target-price">Target price</label>
+                        <div class="input-with-prefix">
+                            <span class="input-prefix">{{ currency_symbol }}</span>
+                            <input
+                                type="text"
+                                id="target-price"
+                                name="target_price"
+                                class="settings-input with-prefix"
+                                placeholder="250.00"
+                                value="{{ form.target_price or '' }}"
+                                required
+                            >
+                        </div>
+                    </div>
+                </div>
+
+                <div class="add-field check-interval-field">
+                    <label class="setting-label" for="check-interval">Check this product</label>
+                    <div class="select-wrapper">
+                        {% set selected_interval = form.check_interval if form and form.check_interval else default_interval %}
+                        <select id="check-interval" name="check_interval" class="settings-select">
+                            {% for val, label in [(15, "Every 15 min"), (30, "Every 30 min"), (60, "Every hour"), (180, "Every 3 hours"), (360, "Every 6 hours"), (1440, "Daily")] %}
+                            <option value="{{ val }}" {% if selected_interval == val %}selected{% endif %}>
+                                {{ label }}{% if val == default_interval %} (your default){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="add-product-actions">
+                    <button type="submit" class="btn-save">Start tracking</button>
+                    <a href="/" class="btn-cancel">Cancel</a>
+                </div>
+            </form>
+        </div>
+
+        <!-- Right Card: Preview -->
+        <div class="found-card">
+            <div class="found-header">
+                <h2>What we found</h2>
+                <span class="detected-pill waiting" id="preview-status-pill">
+                    <img src="/static/images/dot.svg" alt="dot" class="detected-dot">
+                    <span id="preview-status-text">Waiting for link</span>
+                </span>
+            </div>
+
+            <div class="found-product">
+                <div class="product-icon">
+                    <img src="/static/images/product.svg" alt="Product">
+                </div>
+                <div class="product-info">
+                    <div class="product-title" id="preview-name">Product name</div>
+                    <div class="product-meta" id="preview-domain">example.com</div>
+                </div>
+            </div>
+
+            <div class="found-price-box">
+                <span class="found-price-label">Price on the page right now</span>
+                <div class="found-price-value" id="preview-price">—</div>
+            </div>
+
+            <div class="found-target-summary">
+                <div class="found-target-text" id="preview-target-text">Enter a link and CSS selector to detect price</div>
+                <div class="found-progress-track">
+                    <div class="progress-fill" id="preview-progress-fill" style="width: 0%;"></div>
+                </div>
+                <div class="found-target-meta" id="preview-target-meta">Target price will appear here</div>
+            </div>
+
+            <div class="found-hints">
+                <div class="found-hint-item">
+                    <span class="found-hint-icon">
+                        <img src="/static/images/clock.svg" alt="Clock">
+                    </span>
+                    <span id="preview-interval-hint">The first check runs right after you save, then every hour.</span>
+                </div>
+                <div class="found-hint-item">
+                    <span class="found-hint-icon">
+                        <img src="/static/images/arrow_down.svg" alt="Price change" class="hint-tint">
+                    </span>
+                    <span>Every price change is saved to the product history.</span>
+                </div>
+                <div class="found-hint-item">
+                    <span class="found-hint-icon">
+                        <img src="/static/images/target.svg" alt="Target" class="hint-tint">
+                    </span>
+                    <span>You get a message when the price reaches your target.</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+(function () {
+    const CURRENCY_SYMBOL = "{{ currency_symbol }}";
+    const linkInput = document.getElementById("product-link");
+    const nameInput = document.getElementById("product-name");
+    const selectorInput = document.getElementById("css-selector");
+    const targetInput = document.getElementById("target-price");
+    const intervalSelect = document.getElementById("check-interval");
+    const intervalHint = document.getElementById("preview-interval-hint");
+
+    const previewName = document.getElementById("preview-name");
+    const previewDomain = document.getElementById("preview-domain");
+    const previewPrice = document.getElementById("preview-price");
+    const previewTargetText = document.getElementById("preview-target-text");
+    const previewTargetMeta = document.getElementById("preview-target-meta");
+    const previewProgressFill = document.getElementById("preview-progress-fill");
+    const statusPill = document.getElementById("preview-status-pill");
+    const statusText = document.getElementById("preview-status-text");
+
+    let currentPrice = null;
+    let timer = null;
+
+    function getDomain(rawUrl) {
+        try {
+            const host = new URL(rawUrl).hostname;
+            return host.replace(/^www\./, "") || "example.com";
+        } catch {
+            return "example.com";
+        }
+    }
+
+    function updateSummary() {
+        const name = nameInput.value.trim();
+        const url = linkInput.value.trim();
+        const rawTarget = targetInput.value.trim().replace(",", ".");
+        const target = parseFloat(rawTarget);
+        const hasTarget = !isNaN(target) && target > 0;
+
+        previewName.textContent = name || "Product name";
+        previewDomain.textContent = url ? getDomain(url) : "example.com";
+
+        if (currentPrice !== null && hasTarget) {
+            const diff = currentPrice - target;
+            if (diff > 0) {
+                previewTargetText.textContent = `Your target is ${CURRENCY_SYMBOL}${diff.toFixed(2)} lower`;
+                previewProgressFill.style.width = `${Math.min(100, (target / currentPrice) * 100).toFixed(0)}%`;
+            } else {
+                previewTargetText.textContent = "Target already reached!";
+                previewProgressFill.style.width = "100%";
+            }
+            previewTargetMeta.textContent = `${CURRENCY_SYMBOL}${currentPrice.toFixed(2)} now, ${CURRENCY_SYMBOL}${target.toFixed(2)} wanted`;
+        } else if (currentPrice !== null) {
+            previewTargetText.textContent = "Set your target price on the left";
+            previewProgressFill.style.width = "0%";
+            previewTargetMeta.textContent = `${CURRENCY_SYMBOL}${currentPrice.toFixed(2)} now`;
+        } else if (hasTarget) {
+            previewTargetText.textContent = "Enter a link and CSS selector to detect price";
+            previewProgressFill.style.width = "0%";
+            previewTargetMeta.textContent = `${CURRENCY_SYMBOL}${target.toFixed(2)} wanted`;
+        } else {
+            previewTargetText.textContent = "Enter a link and CSS selector to detect price";
+            previewProgressFill.style.width = "0%";
+            previewTargetMeta.textContent = "Target price will appear here";
+        }
+    }
+
+    async function fetchPreviewPrice() {
+        const url = linkInput.value.trim();
+        const selector = selectorInput.value.trim();
+
+        if (!url.startsWith("http") || !selector) {
+            currentPrice = null;
+            previewPrice.textContent = "—";
+            statusPill.className = "detected-pill waiting";
+            statusText.textContent = "Waiting for link";
+            updateSummary();
+            return;
+        }
+
+        statusPill.className = "detected-pill waiting";
+        statusText.textContent = "Checking...";
+
+        try {
+            const res = await fetch("/api/preview-price", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ url, selector })
+            });
+            const data = await res.json();
+            if (data.price !== null && data.price !== undefined) {
+                currentPrice = Number(data.price);
+                previewPrice.textContent = `${CURRENCY_SYMBOL}${currentPrice.toFixed(2)}`;
+                statusPill.className = "detected-pill";
+                statusText.textContent = "Price detected";
+            } else {
+                currentPrice = null;
+                previewPrice.textContent = "—";
+                statusPill.className = "detected-pill error";
+                statusText.textContent = "Price not found";
+            }
+        } catch {
+            currentPrice = null;
+            previewPrice.textContent = "—";
+            statusPill.className = "detected-pill error";
+            statusText.textContent = "Check failed";
+        }
+        updateSummary();
+    }
+
+    function schedulePreview() {
+        clearTimeout(timer);
+        timer = setTimeout(fetchPreviewPrice, 500);
+    }
+
+    function updateIntervalHint() {
+        const val = parseInt(intervalSelect.value, 10);
+        const labels = {
+            15: "every 15 min",
+            30: "every 30 min",
+            60: "every hour",
+            180: "every 3 hours",
+            360: "every 6 hours",
+            1440: "daily"
+        };
+        intervalHint.textContent = `The first check runs right after you save, then ${labels[val] || "every hour"}.`;
+    }
+
+    nameInput.addEventListener("input", updateSummary);
+    targetInput.addEventListener("input", updateSummary);
+    intervalSelect.addEventListener("change", updateIntervalHint);
+    linkInput.addEventListener("input", () => {
+        updateSummary();
+        schedulePreview();
+    });
+    selectorInput.addEventListener("input", schedulePreview);
+
+    updateIntervalHint();
+    updateSummary();
+    if (linkInput.value.trim() && selectorInput.value.trim()) {
+        fetchPreviewPrice();
+    }
+})();
+</script>
+{% endblock %}

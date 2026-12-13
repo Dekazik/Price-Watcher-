@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | PriceWatcher{% endblock %}
+
+{% block page_title %}
+Dashboard
+<span class="header-date">{{ today_label }}</span>
+{% endblock %}
+
+{% block header_content %}
+<div class="header-actions">
+    <div class="last-check-pill">
+        <img src="/static/images/dot.svg" alt="dot" class="pill-dot">
+        <span>
+            {% if last_check_time %}
+                Last check {{ last_check_time }}
+            {% else %}
+                No checks yet
+            {% endif %}
+        </span>
+    </div>
+    <form method="post" action="/check-now" class="check-now-form">
+        <input type="hidden" name="redirect_to" value="/">
+        <button class="btn-check-now" type="submit">
+            <img src="/static/images/repeat.svg" alt="Check now">
+            <span>Check now</span>
+        </button>
+    </form>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+
+    <div class="stats">
+        <div class="stat-card">
+            <span class="stat-title">Tracked products</span>
+            <div class="stat-value">{{ tracked_count }}</div>
+            <span class="stat-subtext">Monitoring all your products</span>
+        </div>
+
+        <div class="stat-card">
+            <span class="stat-title">Left to save</span>
+            <div class="stat-value">{{ currency_symbol }}{{ "{:,.2f}".format(left_to_save) }}</div>
+            <span class="stat-subtext">If every product reaches its target</span>
+        </div>
+
+        <div class="stat-card">
+            <span class="stat-title">Targets reached</span>
+            <div class="stat-value">{{ targets_reached }}</div>
+            <span class="stat-subtext mono">products below target price</span>
+        </div>
+    </div>
+
+    <div class="recent-activity">
+
+        <div class="recently-added">
+            <div class="section-header">
+                <h2>Recently added</h2>
+                <a href="/products" class="section-link">All products</a>
+            </div>
+
+            <div class="product-list">
+                {% if recent_products %}
+                    {% for item in recent_products %}
+                    <a href="/product/{{ item.id }}" class="product-item">
+                        <div class="product-icon">
+                            <img src="/static/images/product.svg" alt="Product">
+                        </div>
+                        <div class="product-info">
+                            <div class="product-title">{{ item.name }}</div>
+                            <div class="product-meta">{{ item.domain }}, {{ item.added_label }}</div>
+                        </div>
+                        <div class="product-pricing">
+                            <div class="pricing-row">
+                                <span class="product-price">
+                                    {% if item.current_price is not none %}
+                                        {{ currency_symbol }}{{ "%.2f"|format(item.current_price) }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </span>
+                                <div class="progress-track">
+                                    <div class="progress-fill" style="width: {{ item.progress|round(0) }}%;"></div>
+                                </div>
+                            </div>
+                            <div class="pricing-row">
+                                <span class="product-target">Target {{ currency_symbol }}{{ "%.2f"|format(item.target_price) }}</span>
+                                <span class="product-to-go">
+                                    {% if item.current_price is none %}
+                                        No data yet
+                                    {% elif item.amount_to_go == 0 %}
+                                        Target reached!
+                                    {% else %}
+                                        {{ currency_symbol }}{{ "%.2f"|format(item.amount_to_go) }} to go
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                    {% endfor %}
+                {% else %}
+                    <div class="dashboard-empty">No products tracked yet.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="recent-events">
+            <div class="section-header">
+                <h2>Recent events</h2>
+            </div>
+
+            <div class="events-list">
+                {% if recent_events %}
+                    {% for event in recent_events %}
+                    <a href="/product/{{ event.product_id }}" class="event-item">
+                        <div class="event-icon {{ event.type }}">
+                            {% if event.type == "drop" %}
+                                <img src="/static/images/arrow_down.svg" alt="Dropped">
+                            {% elif event.type == "target" %}
+                                <img src="/static/images/target.svg" alt="Target reached">
+                            {% elif event.type == "rise" %}
+                                <img src="/static/images/arrow_top.svg" alt="Rose">
+                            {% else %}
+                                <img src="/static/images/add.svg" alt="Added">
+                            {% endif %}
+                        </div>
+                        <div class="event-info">
+                            <div class="event-title">{{ event.title }}</div>
+                            <div class="event-meta">{{ event.meta }}</div>
+                        </div>
+                        <div class="event-time">{{ event.time }}</div>
+                    </a>
+                    {% endfor %}
+                {% else %}
+                    <div class="dashboard-empty">No price events recorded yet.</div>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

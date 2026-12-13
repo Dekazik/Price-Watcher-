@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Settings | PriceWatcher{% endblock %}
+
+{% block page_title %}
+Settings
+<span class="header-date">Defaults for every product you track</span>
+{% endblock %}
+
+{% block header_content %}
+{% endblock %}
+
+{% block content %}
+<div class="settings-container">
+    <div class="settings-card">
+        {% if notice %}
+        <div class="settings-notice">{{ notice }}</div>
+        {% endif %}
+
+        <form method="post" action="/settings" id="settings-form">
+            <!-- Section 1: Price checks -->
+            <div class="settings-section">
+                <div class="settings-section-info">
+                    <h2 class="settings-section-title">Price checks</h2>
+                    <p class="settings-section-desc">How often PriceWatcher opens each store page. Shorter intervals find drops sooner.</p>
+                </div>
+
+                <div class="settings-section-controls">
+                    <div class="setting-row-toggle">
+                        <div class="setting-toggle-info">
+                            <div class="setting-label">Check prices automatically</div>
+                            <div class="setting-subtext">Turn off to pause every product at once</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" name="auto_check_enabled" value="1" {% if settings.auto_check_enabled %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-group">
+                        <div class="setting-label">Default interval</div>
+                        <input type="hidden" name="check_interval" id="check-interval-input" value="{{ settings.check_interval }}">
+                        <div class="interval-selector" id="interval-selector">
+                            <button type="button" class="interval-btn {% if settings.check_interval == 15 %}active{% endif %}" data-value="15">15 min</button>
+                            <button type="button" class="interval-btn {% if settings.check_interval == 30 %}active{% endif %}" data-value="30">30 min</button>
+                            <button type="button" class="interval-btn {% if settings.check_interval == 60 %}active{% endif %}" data-value="60">1 hour</button>
+                            <button type="button" class="interval-btn {% if settings.check_interval == 180 %}active{% endif %}" data-value="180">3 hours</button>
+                            <button type="button" class="interval-btn {% if settings.check_interval == 360 %}active{% endif %}" data-value="360">6 hours</button>
+                            <button type="button" class="interval-btn {% if settings.check_interval == 1440 %}active{% endif %}" data-value="1440">Daily</button>
+                        </div>
+                        <div class="setting-hint">You can set a different interval for a single product when you add or edit it.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-divider"></div>
+
+            <!-- Section 2: Notifications -->
+            <div class="settings-section">
+                <div class="settings-section-info">
+                    <h2 class="settings-section-title">Notifications</h2>
+                    <p class="settings-section-desc">Choose where messages go and what is worth one.</p>
+                </div>
+
+                <div class="settings-section-controls">
+                    <div class="setting-field">
+                        <label class="setting-label" for="telegram-bot-token">Telegram bot token</label>
+                        <input
+                            type="text"
+                            id="telegram-bot-token"
+                            name="telegram_bot_token"
+                            class="settings-input"
+                            placeholder="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
+                            value="{{ telegram_bot_token }}"
+                        >
+                    </div>
+
+                    <div class="setting-field">
+                        <label class="setting-label" for="telegram-id">Telegram id</label>
+                        <input
+                            type="text"
+                            id="telegram-id"
+                            name="telegram_chat_id"
+                            class="settings-input"
+                            placeholder="123456789"
+                            value="{{ telegram_chat_id }}"
+                        >
+                    </div>
+
+                    <div class="setting-actions-right">
+                        <span class="telegram-test-status" id="telegram-test-status"></span>
+                        <button type="button" class="btn-connect" id="btn-test-telegram">Connect</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-divider"></div>
+
+            <!-- Section 3: Currency -->
+            <div class="settings-section">
+                <div class="settings-section-info">
+                    <h2 class="settings-section-title">Currency</h2>
+                    <p class="settings-section-desc">How prices are shown across the app.</p>
+                </div>
+
+                <div class="settings-section-controls">
+                    <div class="setting-field">
+                        <label class="setting-label" for="display-currency">Display currency</label>
+                        <div class="select-wrapper">
+                            <select id="display-currency" name="currency" class="settings-select">
+                                {% for code, info in currencies.items() %}
+                                <option value="{{ code }}" data-symbol="{{ info.symbol }}" {% if settings.currency == code %}selected{% endif %}>
+                                    {{ info.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="setting-hint" id="currency-example">Example: {{ currency_symbol }}1,234.50</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Actions -->
+            <div class="settings-bottom-actions">
+                <button type="submit" class="btn-save">Save changes</button>
+                <button type="submit" class="btn-reset" formaction="/settings/reset" formmethod="post">Reset</button>
+                <span class="settings-apply-hint">New settings apply from the next check.</span>
+            </div>
+        </form>
+
+    </div>
+</div>
+
+<script>
+(function () {
+    const intervalBtns = document.querySelectorAll("#interval-selector .interval-btn");
+    const intervalInput = document.getElementById("check-interval-input");
+    intervalBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            intervalBtns.forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            intervalInput.value = btn.dataset.value;
+        });
+    });
+
+    const currencySelect = document.getElementById("display-currency");
+    const currencyExample = document.getElementById("currency-example");
+    currencySelect.addEventListener("change", () => {
+        const selected = currencySelect.options[currencySelect.selectedIndex];
+        const sym = selected.dataset.symbol || "€";
+        currencyExample.textContent = `Example: ${sym}1,234.50`;
+    });
+
+    const testBtn = document.getElementById("btn-test-telegram");
+    const statusEl = document.getElementById("telegram-test-status");
+    const tokenInput = document.getElementById("telegram-bot-token");
+    const chatInput = document.getElementById("telegram-id");
+
+    testBtn.addEventListener("click", async () => {
+        testBtn.disabled = true;
+        statusEl.className = "telegram-test-status";
+        statusEl.textContent = "Testing...";
+
+        try {
+            const res = await fetch("/settings/test-telegram", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    token: tokenInput.value,
+                    chat_id: chatInput.value
+                })
+            });
+            const data = await res.json();
+            statusEl.textContent = data.message || "";
+            statusEl.className = "telegram-test-status " + (data.ok ? "ok" : "err");
+        } catch {
+            statusEl.textContent = "Request failed.";
+            statusEl.className = "telegram-test-status err";
+        } finally {
+            testBtn.disabled = false;
+        }
+    });
+})();
+</script>
+{% endblock %}

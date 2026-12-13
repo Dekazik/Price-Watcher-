@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block title %}Products | PriceWatcher{% endblock %}
+
+{% block page_title %}
+Products
+<span class="header-date">{{ today_label }}</span>
+{% endblock %}
+
+{% block header_content %}
+<div class="header-actions">
+    <div class="last-check-pill">
+        <img src="/static/images/dot.svg" alt="dot" class="pill-dot">
+        <span>
+            {% if last_check_time %}
+                Last check {{ last_check_time }}
+            {% else %}
+                No checks yet
+            {% endif %}
+        </span>
+    </div>
+    <form method="post" action="/check-now" class="check-now-form">
+        <input type="hidden" name="redirect_to" value="/products">
+        <button class="btn-check-now" type="submit">
+            <img src="/static/images/repeat.svg" alt="Check all now">
+            <span>Check all now</span>
+        </button>
+    </form>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="products-container">
+
+    <!-- Top Bar: Search -->
+    <div class="products-filter-bar">
+        <div class="search-box">
+            <input type="text" id="products-search" class="search-input" placeholder="Search by name or store">
+        </div>
+    </div>
+
+    <!-- Products Card with Table -->
+    <div class="products-card">
+        <div class="table-responsive">
+            <table class="products-table">
+                <thead>
+                    <tr>
+                        <th class="th-product">Product</th>
+                        <th class="th-price">Current price</th>
+                        <th class="th-target">Target</th>
+                        <th class="th-progress">Progress to target</th>
+                        <th class="th-status">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="products-tbody">
+                {% for product in products %}
+                <tr class="product-row" data-name="{{ product.name|lower }}" data-url="{{ product.url|lower }}">
+                    <td class="td-product">
+                        <a href="/product/{{ product.id }}" class="product-cell">
+                            <div class="product-icon">
+                                <img src="/static/images/product.svg" alt="Product">
+                            </div>
+
+                            <div class="product-info">
+                                <div class="product-title">{{ product.name }}</div>
+                                <div class="product-meta">{{ product.url }}</div>
+                            </div>
+                        </a>
+                    </td>
+
+                    <td class="td-price">
+                        {% if product.current_price is not none %}
+                            {{ currency_symbol }}{{ "%.2f"|format(product.current_price) }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+
+                    <td class="td-target">{{ currency_symbol }}{{ "%.2f"|format(product.target_price) }}</td>
+
+                    <td class="td-progress">
+                        <div class="progress-cell">
+                            <div class="progress-track">
+                                <div class="progress-fill"
+                                    style="width: {{ product.progress|default(0)|round(0) }}%;">
+                                </div>
+                            </div>
+
+                            <div class="progress-hint">
+                                {% if product.current_price is none %}
+                                    No price data yet
+                                {% elif product.amount_to_go == 0 %}
+                                    Target reached!
+                                {% else %}
+                                    {{ currency_symbol }}{{ "%.2f"|format(product.amount_to_go) }} to go
+                                {% endif %}
+                            </div>
+                        </div>
+                    </td>
+
+                    <td class="td-status">
+                        <span class="status-pill {{ product.status_key }}">
+                            <img src="/static/images/dot.svg" alt="dot" class="status-dot-img">
+                            <span>{{ product.status_label }}</span>
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+                <tr id="products-empty-row" style="{% if products %}display: none;{% endif %}">
+                    <td colspan="5" class="products-empty-cell">No products match your search.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Footer / Pagination -->
+        <div class="products-footer">
+            <span class="pagination-info" id="pagination-info">
+                Showing {{ products|length }} products
+            </span>
+            <div class="pagination-buttons">
+                <button type="button" class="btn-page" id="btn-prev-page" disabled>Previous</button>
+                <button type="button" class="btn-page" id="btn-next-page" disabled>Next</button>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+(function () {
+    const searchInput = document.getElementById("products-search");
+    const rows = Array.from(document.querySelectorAll("#products-tbody .product-row"));
+    const emptyRow = document.getElementById("products-empty-row");
+    const infoEl = document.getElementById("pagination-info");
+    const prevBtn = document.getElementById("btn-prev-page");
+    const nextBtn = document.getElementById("btn-next-page");
+
+    const perPage = 7;
+    let currentPage = 1;
+
+    function renderTable() {
+        const query = (searchInput.value || "").trim().toLowerCase();
+        const filtered = rows.filter((row) => {
+            if (!query) return true;
+            const name = row.dataset.name || "";
+            const url = row.dataset.url || "";
+            return name.includes(query) || url.includes(query);
+        });
+
+        const total = filtered.length;
+        const totalPages = Math.max(1, Math.ceil(total / perPage));
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        const startIdx = (currentPage - 1) * perPage;
+        const endIdx = Math.min(startIdx + perPage, total);
+
+        rows.forEach((row) => {
+            row.style.display = "none";
+        });
+
+        for (let i = startIdx; i < endIdx; i++) {
+            filtered[i].style.display = "";
+        }
+
+        if (total === 0) {
+            emptyRow.style.display = "";
+            emptyRow.querySelector("td").textContent = rows.length === 0
+                ? "No products yet. Add your first product to start tracking."
+                : "No products match your search.";
+            infoEl.textContent = "Showing 0 products";
+        } else {
+            emptyRow.style.display = "none";
+            infoEl.textContent = total <= perPage
+                ? `Showing ${total} ${total === 1 ? "product" : "products"}`
+                : `Showing ${startIdx + 1} to ${endIdx} of ${total}`;
+        }
+
+        prevBtn.disabled = currentPage <= 1;
+        nextBtn.disabled = currentPage >= totalPages;
+    }
+
+    searchInput.addEventListener("input", () => {
+        currentPage = 1;
+        renderTable();
+    });
+
+    prevBtn.addEventListener("click", () => {
+        if (currentPage > 1) {
+            currentPage -= 1;
+            renderTable();
+        }
+    });
+
+    nextBtn.addEventListener("click", () => {
+        currentPage += 1;
+        renderTable();
+    });
+
+    renderTable();
+})();
+</script>
+{% endblock %}
